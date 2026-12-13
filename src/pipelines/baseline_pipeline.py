@@ -32,6 +32,7 @@ from src.models.baselines import (
 )
 from src.utils.config import PipelineConfig, load_config
 from src.utils.logging import get_logger
+from src.utils.paths import ensure_dir, ensure_parent_dir
 
 logger = get_logger(__name__)
 
@@ -114,7 +115,9 @@ def _evaluate_model_on_slice(
         how="inner",
     )
     agg, per_feeder = evaluate_predictions(joined)
-    per_feeder.write_parquet(outputs_dir / f"{model.name}_{split_label}_per_feeder.parquet")
+    output_path = outputs_dir / f"{model.name}_{split_label}_per_feeder.parquet"
+    ensure_parent_dir(output_path)
+    per_feeder.write_parquet(output_path)
 
     result = agg.to_dict()
     result["model"] = model.name
@@ -133,7 +136,7 @@ def run_phase2_baselines(config: PipelineConfig | None = None) -> dict[str, Any]
     """
     cfg = config or load_config()
     out_dir = cfg.outputs_dir / "phase2"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    ensure_dir(out_dir)
 
     validation_summary = run_data_validation_suite(cfg)
 
@@ -220,6 +223,7 @@ def run_phase2_baselines(config: PipelineConfig | None = None) -> dict[str, Any]
         "baseline_results": results,
     }
     report_path = out_dir / "phase2_baseline_report.json"
+    ensure_parent_dir(report_path)
     report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     logger.info("Saved Phase 2 baseline report to %s", report_path)
     return report

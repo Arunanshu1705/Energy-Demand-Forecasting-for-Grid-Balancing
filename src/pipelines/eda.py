@@ -27,6 +27,7 @@ from src.evaluation.eda_analysis import (
 from src.features.diagnostics import run_feature_quality_diagnostics
 from src.utils.config import PipelineConfig, load_config
 from src.utils.logging import get_logger
+from src.utils.paths import ensure_dir, ensure_parent_dir
 
 logger = get_logger(__name__)
 
@@ -49,6 +50,7 @@ plt.rcParams.update(
 
 def _save_fig(fig: plt.Figure, out_dir: Path, name: str) -> str:
     path = out_dir / name
+    ensure_parent_dir(path)
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
@@ -306,7 +308,7 @@ def run_phase3_eda(config: PipelineConfig | None = None) -> dict[str, Any]:
     """Execute full Phase 3 EDA, distribution-shift, baseline error, and feature quality diagnostics."""
     cfg = config or load_config()
     out_dir = cfg.outputs_dir / "phase3"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    ensure_dir(out_dir)
 
     logger.info("1/6 Computing overall and monthly Int-kWh-I distributions...")
     dist_data = compute_overall_and_monthly_distributions(cfg)
@@ -418,6 +420,7 @@ def run_phase3_eda(config: PipelineConfig | None = None) -> dict[str, Any]:
     }
 
     report_path = out_dir / "phase3_report.json"
+    ensure_parent_dir(report_path)
     report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     logger.info("Saved Phase 3 EDA report to %s", report_path)
     return report

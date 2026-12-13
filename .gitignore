@@ -67,3 +67,6 @@ frontend/.vite/
 Thumbs.db
 .vscode/
 .idea/
+
+# Pytest temporary directories
+.pytest_tmp/

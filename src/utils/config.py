@@ -9,15 +9,12 @@ from typing import Any
 
 import yaml
 from dotenv import load_dotenv
+from src.utils.paths import PROJECT_ROOT, find_project_root
 
 
 def find_repo_root(start: Path | None = None) -> Path:
     """Locate repository root by finding configs/pipeline.yaml or pyproject.toml."""
-    current = (start or Path(__file__)).resolve()
-    for candidate in [current, *current.parents]:
-        if (candidate / "configs" / "pipeline.yaml").exists() or (candidate / "pyproject.toml").exists():
-            return candidate
-    return Path.cwd().resolve()
+    return find_project_root(start) if start is not None else PROJECT_ROOT
 
 
 @dataclass(frozen=True)
@@ -73,6 +70,8 @@ def load_config(config_path: Path | str | None = None) -> PipelineConfig:
     load_dotenv(repo_root / ".env", override=False)
 
     cfg_file = Path(config_path) if config_path else (repo_root / "configs" / "pipeline.yaml")
+    if not cfg_file.is_absolute():
+        cfg_file = repo_root / cfg_file
     with cfg_file.open("r", encoding="utf-8") as fh:
         raw = yaml.safe_load(fh)
 
