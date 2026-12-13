@@ -62,3 +62,11 @@ Copy-Item .env.example .env
 ```
 
 Outputs are written locally to `outputs/phase2/phase2_baseline_report.json` and per-feeder evaluation Parquet files.
+
+### 3. Run Phase 3 EDA, Distribution-Shift & Feature Diagnostics
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_phase3_eda.py
+```
+
+Generates diagnostic tables, charts (`outputs/phase3/*.png`), and `outputs/phase3/phase3_report.json` without modifying Phase 2 outputs or raw data.
