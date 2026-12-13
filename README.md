@@ -69,14 +69,15 @@ python -m pytest
 
 ## Running the project
 
-Run the existing Phase 2 baselines and Phase 3 EDA scripts:
+Run the existing Phase 2 baselines, Phase 3 EDA, and Phase 4 forecasting experiments:
 
 ```powershell
 python scripts/run_phase2_baselines.py
 python scripts/run_phase3_eda.py
+python scripts/run_phase4_experiments.py
 ```
 
-Reports, charts, predictions, and model outputs are written under `outputs/` and remain local. The backend and frontend directories contain their respective project notes; consult those READMEs for component-specific setup.
+Phase 4 configuration lives in `configs/phase4.yaml`. Reports, charts, predictions, and model outputs are written under `outputs/` (including `outputs/phase4/model_comparison.csv`, `outputs/phase4/feature_ablation.csv`, `outputs/phase4/cold_start_comparison.csv`, and `outputs/phase4/phase4_report.json`), with local model artifacts under `artifacts/phase4/`. The backend and frontend directories contain their respective project notes; consult those READMEs for component-specific setup.
 
 ## Git tracking and local files
 
