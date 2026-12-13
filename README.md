@@ -1,72 +1,83 @@
-# GridPulse AI — Intelligent Energy Forecasting & Grid Balancing Platform
+# GridPulse AI — Intelligent Energy Forecasting & Grid Balancing
 
-**Odisha Energy Innovation Hackathon 2027 | Problem Statement 01**
+Odisha Energy Innovation Hackathon 2027 | Problem Statement 01
 
-GridPulse AI forecasts 15-minute electricity demand (`Int-kWh-I`) across ~1,435 11 kV feeders in Odisha (TPCODL) for October 2026 using leakage-safe time-series engineering, gradient-boosted models, anomaly detection, and SHAP explainability.
+GridPulse AI forecasts 15-minute electricity demand (`Int-kWh-I`) across Odisha 11 kV feeders. This repository contains the shared source, configuration, scripts, tests, and frontend/backend project areas.
 
----
+## Collaborating through GitHub
 
-## Project Structure
+Clone the repository and work on a feature branch. Commit and push source code, tests, configuration, scripts, and documentation. Review changes with pull requests before merging to the shared branch.
 
-```text
-├── backend/              # FastAPI backend (Phase 7)
-├── frontend/             # React + Vite + Tailwind + Recharts UI (Phase 8)
-├── src/
-│   ├── data/             # Polars/DuckDB Parquet loaders & validators
-│   ├── features/         # Leakage-safe calendar, lag, rolling & profile features
-│   ├── models/           # Baseline & ML forecasting models
-│   ├── evaluation/       # WAPE/MAE/RMSE/Bias & chronological split checks
-│   ├── pipelines/        # End-to-end validation, training & inference workflows
-│   └── utils/            # Config loader & logging
-├── configs/              # pipeline.yaml configuration
-├── scripts/              # CLI entry points
-├── tests/                # Automated pytest suite
-├── artifacts/            # Local model artifacts (gitignored)
-└── outputs/              # Local predictions & evaluation reports (gitignored)
+```powershell
+git clone <github-repository-url>
+cd <repository-directory>
 ```
 
----
+## Python setup
 
-## Data Handling Rules
-
-- Raw dataset resides locally under `data/statement_1/` and is **never** committed or modified.
-- `Int-kWh-I` is modeled on its original scale (`apply_multiplying_factor: false`).
-- Missing intervals are preserved as gaps (`null` lags), never blindly filled with zeros.
-- Validation splits `2026-08.parquet` (complete) and `2026-09.parquet` (incomplete source batch) are evaluated separately.
-- Cold-start feeders (7 test meters with no train/val history) are supported via hierarchical `substation -> division -> circle -> global` profiles.
-
----
-
-## Environment Setup
+Python 3.11 or newer is required. From the repository root, create and activate a virtual environment, then install dependencies:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Alternatively, invoke `\.venv\Scripts\python.exe` directly without activating the environment.
+
+## Dataset setup
+
+Each teammate must independently obtain their own dataset through the authorized hackathon download process. Do not share, upload, commit, or redistribute the downloaded dataset or any derived data. Dataset files are excluded from Git.
+
+Place the files locally in the configured layout (by default under `data/statement_1/`):
+
+```text
+data/statement_1/
+├── reference/feeder_master.parquet
+├── train/feeder_load_survey/2025-09.parquet ... 2026-07.parquet
+├── val/feeder_load_survey/2026-08.parquet
+│                            2026-09.parquet
+└── test/feeder_load_survey/2026-10.parquet
+```
+
+Check the expected directories and essential files after downloading:
+
+```powershell
+python scripts/check_data.py
+```
+
+For a different local dataset location, set `GRIDPULSE_DATA_ROOT` to its root folder; the `reference`, `train`, `val`, and `test` subdirectories are expected inside it.
+
+## Environment variables
+
+Create a local environment file from the safe template and edit values as needed:
+
+```powershell
 Copy-Item .env.example .env
 ```
 
----
+`.env` is ignored by Git. Keep passwords and other secrets local; commit updates to `.env.example` only when adding non-secret configuration defaults.
 
-## Running Phase 2 Verification
+## Tests
 
-### 1. Run Automated Tests
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest
-```
-
-### 2. Run Data Validation & Baseline Benchmarks (Aug & Sep 2026)
+Run the test suite from the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/run_phase2_baselines.py
+python -m pytest
 ```
 
-Outputs are written locally to `outputs/phase2/phase2_baseline_report.json` and per-feeder evaluation Parquet files.
+## Running the project
 
-### 3. Run Phase 3 EDA, Distribution-Shift & Feature Diagnostics
+Run the existing Phase 2 baselines and Phase 3 EDA scripts:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/run_phase3_eda.py
+python scripts/run_phase2_baselines.py
+python scripts/run_phase3_eda.py
 ```
 
-Generates diagnostic tables, charts (`outputs/phase3/*.png`), and `outputs/phase3/phase3_report.json` without modifying Phase 2 outputs or raw data.
+Reports, charts, predictions, and model outputs are written under `outputs/` and remain local. The backend and frontend directories contain their respective project notes; consult those READMEs for component-specific setup.
+
+## Git tracking and local files
+
+Git tracks project source (`src/`, `backend/`, `frontend/`), tests, scripts, configuration, dependency manifests, documentation, and `.env.example`. Local `.env` files, virtual environments, caches, the entire `data/` directory, model binaries/artifacts, and generated `outputs/` are ignored. Never force-add hackathon data or derived outputs.

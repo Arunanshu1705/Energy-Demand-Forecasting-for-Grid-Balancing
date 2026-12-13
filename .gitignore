@@ -5,6 +5,23 @@ data/
 *.feather
 *.h5
 *.hdf5
+*.model
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.aria2
+*.aria2__temp
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
 
 # Environment & secrets
 .env
