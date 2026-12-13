@@ -1,0 +1,55 @@
+# Challenge datasets & generated predictions (NEVER commit to GitHub)
+data/
+*.parquet
+*.pq
+*.feather
+*.h5
+*.hdf5
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Models & artifacts
+models/*.joblib
+models/*.pkl
+models/*.lgb
+models/*.cbm
+models/*.xgb
+models/*.json
+mlruns/
+
+# Reports & logs
+reports/*.html
+reports/*.png
+reports/*.pdf
+logs/
+*.log
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
