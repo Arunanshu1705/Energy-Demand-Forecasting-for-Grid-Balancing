@@ -1,0 +1,63 @@
+project:
+  name: "GridPulse AI"
+  hackathon: "Odisha Energy Innovation Hackathon 2027 - Problem Statement 01"
+  target_column: "Int-kWh-I"
+  key_columns:
+    - "METER_CODE"
+    - "INTERVAL_END_TIME"
+  interval_minutes: 15
+  timezone_note: "Local IST, naive timestamp[us] as stored in Parquet"
+  apply_multiplying_factor: false
+
+paths:
+  data_root: "data/statement_1"
+  train_subdir: "train/feeder_load_survey"
+  val_subdir: "val/feeder_load_survey"
+  test_subdir: "test/feeder_load_survey"
+  reference_file: "reference/feeder_master.parquet"
+  artifacts_dir: "artifacts"
+  outputs_dir: "outputs"
+
+splits:
+  train_end_inclusive: "2026-08-01 00:00:00"
+  val_aug_file: "2026-08.parquet"
+  val_sep_file: "2026-09.parquet"
+  test_file: "2026-10.parquet"
+  sep_incomplete_note: "September 2026 has missing source batch and partial-day dropouts (e.g., Sep 10, Sep 18); evaluate separately from August 2026 and never impute missing gaps as zero."
+
+validation:
+  expected_test_rows: 3771493
+  allow_negative_target: false
+  check_duplicate_keys: true
+  max_null_fraction_key: 0.0
+
+features:
+  lag_steps_15m:
+    - 1       # 15 minutes
+    - 4       # 1 hour
+    - 96      # 24 hours (1 day)
+    - 672     # 7 days (1 week)
+    - 2688    # 28 days (4 weeks)
+  rolling_windows_15m:
+    - 4       # 1 hour
+    - 96      # 24 hours
+    - 672     # 7 days
+  categorical_columns:
+    - "circle"
+    - "division"
+    - "substation"
+  cold_start_hierarchy:
+    - ["substation", "slot_15m", "day_of_week"]
+    - ["division", "slot_15m", "day_of_week"]
+    - ["circle", "slot_15m"]
+    - ["slot_15m"]
+
+baselines:
+  models:
+    - "prev_week_same_interval"
+    - "prev_28d_same_interval"
+    - "hist_tod_dow_avg"
+    - "feeder_seasonal_profile"
+  eval_months:
+    - "val_aug"
+    - "val_sep"

@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gridpulse-ai"
+version = "0.2.0"
+description = "GridPulse AI - 15-minute 11kV feeder demand forecasting and grid balancing platform (Odisha Energy Innovation Hackathon 2027 - PS01)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v --tb=short"

@@ -28,12 +28,9 @@ dist/
 build/
 
 # Models & artifacts
-models/*.joblib
-models/*.pkl
-models/*.lgb
-models/*.cbm
-models/*.xgb
-models/*.json
+models/
+artifacts/
+outputs/
 mlruns/
 
 # Reports & logs
