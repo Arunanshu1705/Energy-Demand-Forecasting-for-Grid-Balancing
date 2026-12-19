@@ -46,6 +46,7 @@ class BaseMLDemandModel(ABC):
         y_train: np.ndarray,
         X_val: np.ndarray | None = None,
         y_val: np.ndarray | None = None,
+        sample_weight: np.ndarray | None = None,
     ) -> None:
         """Fit underlying estimator on Float32 NumPy arrays."""
 
@@ -58,6 +59,7 @@ class BaseMLDemandModel(ABC):
         train_df: pl.DataFrame,
         target_col: str = "Int-kWh-I",
         val_df: pl.DataFrame | None = None,
+        sample_weight: np.ndarray | None = None,
     ) -> "BaseMLDemandModel":
         """Fit model from a Polars DataFrame without keeping full DataFrames inside the model."""
         X_train = extract_feature_matrix(train_df, self.feature_cols)
@@ -66,7 +68,7 @@ class BaseMLDemandModel(ABC):
         X_val = extract_feature_matrix(val_df, self.feature_cols) if val_df is not None else None
         y_val = val_df[target_col].to_numpy().astype(np.float32, copy=False) if val_df is not None else None
 
-        self._fit_array(X_train, y_train, X_val=X_val, y_val=y_val)
+        self._fit_array(X_train, y_train, X_val=X_val, y_val=y_val, sample_weight=sample_weight)
         return self
 
     def predict_raw(self, X: np.ndarray) -> np.ndarray:

@@ -1,0 +1,121 @@
+phase5:
+  random_seed: 42
+  peak_hours_ist: [18, 19, 20, 21, 22]
+  eval_cutoffs:
+    val_aug: "2026-08-01 00:00:00"
+    val_sep: "2026-09-01 00:00:00"
+    test_oct: "2026-10-01 00:00:00"
+
+  # Toggles for modular Phase 5A execution; Phase 5B MUST remain false until explicitly approved
+  toggles:
+    run_bias_experiments: true
+    run_ensemble_optimization: true
+    run_cold_start_experiments: true
+    run_uncertainty: true
+    run_explainability: true
+    run_anomaly_detection: true
+    run_aggregation_eval: true
+    enable_phase5b_inference: false
+
+  training:
+    sample_stride_15m: 6
+    recent_months_window: 3
+    recency_half_life_days: 21.0
+    train_sample_half_life_days: 45.0
+    snapshot_max_lookback_days: 90
+    val_aug_train_months: ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"]
+    val_sep_train_months: ["2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"]
+    oct_train_months: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]
+
+  # Known-feeder models exclude multiplying_factor per Phase 4 ablation findings
+  known_feeder_features:
+    include_oct2025: true
+    include_multiplying_factor: false
+    lag_mode: "direct_precutoff"
+
+  objectives:
+    lgbm_l1:
+      objective: "regression_l1"
+      metric: "mae"
+    lgbm_l2:
+      objective: "regression"
+      metric: "rmse"
+    lgbm_huber:
+      objective: "huber"
+      alpha: 1.0
+      metric: "mae"
+    lgbm_tweedie:
+      objective: "tweedie"
+      tweedie_variance_power: 1.3
+      metric: "tweedie"
+
+  base_lgbm_params:
+    n_estimators: 450
+    learning_rate: 0.05
+    num_leaves: 63
+    min_child_samples: 80
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_alpha: 1.0
+    reg_lambda: 5.0
+    n_jobs: -1
+    random_state: 42
+    verbosity: -1
+
+  base_xgb_params:
+    objective: "reg:absoluteerror"
+    eval_metric: "mae"
+    n_estimators: 350
+    learning_rate: 0.06
+    max_depth: 7
+    min_child_weight: 50
+    subsample: 0.8
+    colsample_bytree: 0.8
+    reg_alpha: 1.0
+    reg_lambda: 5.0
+    tree_method: "hist"
+    n_jobs: -1
+    random_state: 42
+
+  base_catboost_params:
+    loss_function: "MAE"
+    iterations: 350
+    learning_rate: 0.07
+    depth: 6
+    l2_leaf_reg: 5.0
+    random_seed: 42
+    thread_count: -1
+    verbose: 0
+    allow_writing_files: false
+
+  ensemble:
+    # Chronological OOF evaluation origins (strictly fixed-origin monthly)
+    oof_months_for_sep_check: ["2026-05", "2026-06", "2026-07", "2026-08"]
+    oof_months_for_oct: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]
+    oof_eval_stride_15m: 4
+    components:
+      - "lgbm_direct"
+      - "xgb_direct"
+      - "catboost_direct"
+      - "lgbm_day_ahead_recursive"
+      - "feeder_seasonal_profile"
+
+  cold_start:
+    n_groups: 5
+    group_size: 20
+    seeds: [42, 101, 202, 303, 404]
+
+  uncertainty:
+    calibration_mode: "tier_additive_oof3m"
+    quantiles: [0.10, 0.50, 0.90]
+    n_estimators: 350
+    learning_rate: 0.05
+    num_leaves: 63
+    min_child_samples: 100
+
+  explainability:
+    sample_size: 4000
+    peak_sample_size: 1500
+    cold_start_sample_size: 1000
+    n_representative_feeders: 5

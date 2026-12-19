@@ -46,6 +46,7 @@ class LightGBMDemandModel(BaseMLDemandModel):
         y_train: np.ndarray,
         X_val: np.ndarray | None = None,
         y_val: np.ndarray | None = None,
+        sample_weight: np.ndarray | None = None,
     ) -> None:
         cat_indices = [i for i, col in enumerate(self.feature_cols) if col in self.categorical_cols]
         model = lgb.LGBMRegressor(**self.params)
@@ -53,6 +54,8 @@ class LightGBMDemandModel(BaseMLDemandModel):
         fit_kwargs: dict[str, Any] = {}
         if cat_indices:
             fit_kwargs["categorical_feature"] = cat_indices
+        if sample_weight is not None:
+            fit_kwargs["sample_weight"] = sample_weight
         if X_val is not None and y_val is not None:
             fit_kwargs["eval_set"] = [(X_val, y_val)]
             fit_kwargs["callbacks"] = [lgb.early_stopping(stopping_rounds=40, verbose=False)]
