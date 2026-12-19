@@ -45,15 +45,18 @@ class XGBoostDemandModel(BaseMLDemandModel):
         y_train: np.ndarray,
         X_val: np.ndarray | None = None,
         y_val: np.ndarray | None = None,
+        sample_weight: np.ndarray | None = None,
     ) -> None:
         fit_params = dict(self.params)
         if X_val is not None and y_val is not None:
             fit_params["early_stopping_rounds"] = 35
         model = xgb.XGBRegressor(**fit_params)
+        fit_kwargs: dict[str, Any] = {"verbose": False}
+        if sample_weight is not None:
+            fit_kwargs["sample_weight"] = sample_weight
         if X_val is not None and y_val is not None:
-            model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
-        else:
-            model.fit(X_train, y_train, verbose=False)
+            fit_kwargs["eval_set"] = [(X_val, y_val)]
+        model.fit(X_train, y_train, **fit_kwargs)
         self.estimator = model
 
     def _predict_array(self, X: np.ndarray) -> np.ndarray:

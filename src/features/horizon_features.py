@@ -193,6 +193,38 @@ def add_horizon_features(
     )
 
 
+def compute_recency_sample_weights(
+    timestamps: pl.Series,
+    cutoff_time: datetime,
+    half_life_days: float = 45.0,
+    min_weight: float = 0.05,
+) -> np.ndarray:
+    """
+    Compute exponential recency training weights relative to a fixed cutoff_time.
+
+    Raises ValueError if any training timestamp exceeds cutoff_time.
+    """
+    if half_life_days <= 0.0:
+        raise ValueError(f"half_life_days must be positive; got {half_life_days}")
+    if timestamps.is_empty():
+        return np.empty(0, dtype=np.float32)
+
+    max_ts = timestamps.max()
+    if max_ts is not None and max_ts > cutoff_time:
+        raise ValueError(f"Recency weighting leakage detected: max timestamp {max_ts} > cutoff {cutoff_time}")
+
+    days_before = (
+        pl.DataFrame({"ts": timestamps})
+        .select(((pl.lit(cutoff_time) - pl.col("ts")).dt.total_seconds() / 86400.0).clip(lower_bound=0.0).alias("d"))["d"]
+        .to_numpy()
+    )
+    weights = np.exp(-days_before / float(half_life_days))
+    weights = np.clip(weights, float(min_weight), 1.0).astype(np.float32)
+    # Normalize around mean 1.0 so learning rate / regularization scale stays consistent
+    mean_w = float(np.mean(weights)) or 1.0
+    return (weights / mean_w).astype(np.float32)
+
+
 def add_cutoff_safe_lags_and_flags(
     target_df: pl.DataFrame,
     history_df: pl.DataFrame | None,
@@ -279,7 +311,10 @@ class FeederHistorySnapshots:
     recency_slot: pl.DataFrame
     recency_slot_dow: pl.DataFrame
     substation_60d_slot_dow: pl.DataFrame
+    substation_60d_slot_stats: pl.DataFrame
+    substation_60d_meta: pl.DataFrame
     division_60d_slot_dow: pl.DataFrame
+    division_60d_slot_stats: pl.DataFrame
     circle_60d_slot: pl.DataFrame
     global_60d_slot: pl.DataFrame
     substation_mf_slot: pl.DataFrame
@@ -403,15 +438,36 @@ class FeederHistorySnapshots:
             .collect(engine="streaming")
         )
 
-        # Recent 60d hierarchy fallbacks + MF ratio per substation & slot
+        # Recent 60d hierarchy fallbacks + substation median/dispersion + MF ratio per substation & slot
         substation_60d_slot_dow = (
             e60.group_by(["substation", "slot_15m", "day_of_week"])
             .agg(pl.col(target_col).mean().alias("substation_60d_slot_dow_mean"))
             .collect(engine="streaming")
         )
+        substation_60d_slot_stats = (
+            e60.group_by(["substation", "slot_15m"])
+            .agg(
+                pl.col(target_col).median().alias("substation_60d_slot_median"),
+                pl.col(target_col).std().fill_null(0.0).alias("substation_60d_slot_std"),
+            )
+            .collect(engine="streaming")
+        )
+        substation_60d_meta = (
+            e60.group_by("substation")
+            .agg(
+                pl.col("METER_CODE").n_unique().cast(pl.Float32).alias("substation_60d_feeder_count"),
+                pl.col(target_col).median().alias("substation_60d_median"),
+            )
+            .collect(engine="streaming")
+        )
         division_60d_slot_dow = (
             e60.group_by(["division", "slot_15m", "day_of_week"])
             .agg(pl.col(target_col).mean().alias("division_60d_slot_dow_mean"))
+            .collect(engine="streaming")
+        )
+        division_60d_slot_stats = (
+            e60.group_by(["division", "slot_15m"])
+            .agg(pl.col(target_col).median().alias("division_60d_slot_median"))
             .collect(engine="streaming")
         )
         circle_60d_slot = (
@@ -502,7 +558,10 @@ class FeederHistorySnapshots:
             recency_slot=recency_slot,
             recency_slot_dow=recency_slot_dow,
             substation_60d_slot_dow=substation_60d_slot_dow,
+            substation_60d_slot_stats=substation_60d_slot_stats,
+            substation_60d_meta=substation_60d_meta,
             division_60d_slot_dow=division_60d_slot_dow,
+            division_60d_slot_stats=division_60d_slot_stats,
             circle_60d_slot=circle_60d_slot,
             global_60d_slot=global_60d_slot,
             substation_mf_slot=substation_mf_slot,
@@ -541,7 +600,10 @@ class FeederHistorySnapshots:
             .join(self.recency_slot, on=["METER_CODE", "slot_15m"], how="left")
             .join(self.recency_slot_dow, on=["METER_CODE", "slot_15m", "day_of_week"], how="left")
             .join(self.substation_60d_slot_dow, on=["substation", "slot_15m", "day_of_week"], how="left")
+            .join(self.substation_60d_slot_stats, on=["substation", "slot_15m"], how="left")
+            .join(self.substation_60d_meta, on="substation", how="left")
             .join(self.division_60d_slot_dow, on=["division", "slot_15m", "day_of_week"], how="left")
+            .join(self.division_60d_slot_stats, on=["division", "slot_15m"], how="left")
             .join(self.circle_60d_slot, on=["circle", "slot_15m"], how="left")
             .join(self.global_60d_slot, on="slot_15m", how="left")
             .join(self.substation_mf_slot, on=["substation", "slot_15m"], how="left")
