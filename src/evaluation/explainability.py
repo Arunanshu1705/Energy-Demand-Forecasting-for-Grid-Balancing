@@ -16,13 +16,27 @@ def _compute_shap_matrix(model: BaseMLDemandModel, X: np.ndarray) -> np.ndarray:
     """Compute SHAP values cleanly without altering model state or predictions."""
     # Ensure matplotlib config dir is writable in sandboxed environments
     os.environ.setdefault("MPLCONFIGDIR", os.path.join(os.path.expanduser("~"), ".matplotlib_tmp"))
-    import shap  # noqa: PLC0415
-
-    explainer = shap.TreeExplainer(model.estimator)
-    vals = explainer.shap_values(X)
-    if isinstance(vals, list):
-        vals = vals[0]
-    arr = np.asarray(vals, dtype=np.float64)
+    try:
+        import shap  # noqa: PLC0415
+    except (ImportError, OSError):
+        # SHAP imports scikit-learn even for tree models. In restricted Windows
+        # environments that dependency's compiled extension may be blocked, while
+        # LightGBM's native TreeSHAP implementation remains available.
+        booster = getattr(model.estimator, "booster_", None)
+        if booster is None:
+            raise
+        contributions = np.asarray(booster.predict(X, pred_contrib=True), dtype=np.float64)
+        if contributions.ndim != 2 or contributions.shape[1] != X.shape[1] + 1:
+            raise ValueError(
+                f"Unexpected native LightGBM SHAP shape {contributions.shape} for {X.shape[1]} features"
+            )
+        arr = contributions[:, :-1]
+    else:
+        explainer = shap.TreeExplainer(model.estimator)
+        vals = explainer.shap_values(X)
+        if isinstance(vals, list):
+            vals = vals[0]
+        arr = np.asarray(vals, dtype=np.float64)
     if arr.ndim != 2 or arr.shape != X.shape:
         raise ValueError(f"Unexpected SHAP shape {arr.shape} vs X shape {X.shape}")
     return arr
