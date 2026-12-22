@@ -1,29 +1,49 @@
-"""Local GridPulse dashboard and lightweight project status API."""
+"""GridPulse AI — FastAPI backend.
+
+Serves the versioned /api/v1 REST API and the static single-page frontend
+located in frontend/ (no build step required).
+"""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from src.utils.config import load_config
 
-app = FastAPI(title="GridPulse AI", version="0.1.0")
+from backend.app.routers import catalog, data, forecast, health, reports
+
+app = FastAPI(
+    title="GridPulse AI",
+    version="0.2.0",
+    description="Intelligent 15-minute energy demand forecasting for Odisha's distribution grid (Odisha Energy Innovation Hackathon 2027 — PS01).",
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"],
+    allow_methods=["*"],
     allow_headers=["*"],
 )
 
+API_PREFIX = "/api/v1"
+for module in (health, data, catalog, forecast, reports):
+    app.include_router(module.router, prefix=API_PREFIX)
+
+
+# --- Backward-compatible legacy endpoints (kept for existing dashboard/tests) ---
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
+def legacy_health() -> dict[str, str]:
     return {"status": "ok", "service": "GridPulse AI"}
 
 
 @app.get("/api/data-status")
-def data_status() -> dict[str, object]:
+def legacy_data_status() -> dict[str, object]:
     cfg = load_config()
     paths = {
         "feeder master": cfg.reference_file,
@@ -41,15 +61,22 @@ def data_status() -> dict[str, object]:
     }
 
 
-@app.get("/", response_class=HTMLResponse)
-def dashboard() -> str:
-    return """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GridPulse AI</title><style>
-*{box-sizing:border-box}body{margin:0;background:#08131d;color:#e6f0f3;font:16px system-ui,Segoe UI,sans-serif}
-main{max-width:980px;margin:8vh auto;padding:24px}.eyebrow{color:#59d6bd;text-transform:uppercase;letter-spacing:.14em;font-size:12px}
-h1{font-size:clamp(36px,7vw,64px);margin:8px 0}.sub{color:#9bb0bc}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:30px}
-article{background:#102331;border:1px solid #23404d;border-radius:14px;padding:20px}article h2{font-size:17px;margin:0 0 12px}.value{font-size:23px;color:#59d6bd}.muted{color:#9bb0bc;font-size:13px;overflow-wrap:anywhere}
-</style></head><body><main><div class="eyebrow">Odisha grid forecasting</div><h1>GridPulse AI</h1>
-<p class="sub">Local project dashboard · API status and dataset readiness</p><div class="grid" id="cards"><article><h2>Backend</h2><div class="value">Connecting…</div></article></div></main>
-<script>async function load(){const root=document.querySelector('#cards');try{const [health,data]=await Promise.all([fetch('/api/health').then(r=>r.json()),fetch('/api/data-status').then(r=>r.json())]);root.innerHTML=`<article><h2>API</h2><div class="value">${health.status}</div><div class="muted">${health.service}</div></article>`+data.items.map(x=>`<article><h2>${x.name}</h2><div class="value">${x.available?'Ready':'Missing'}</div><div class="muted">${x.path}</div></article>`).join('')}catch(e){root.innerHTML='<article><h2>API</h2><div class="value">Unavailable</div></article>'}}load();</script></body></html>"""
+# --- Static SPA ---
+
+_FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(_FRONTEND_DIR / "index.html")
+
+
+if _FRONTEND_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=_FRONTEND_DIR / "assets"), name="assets")
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request, exc):  # noqa: ANN001, ANN202
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=500, content={"detail": f"{type(exc).__name__}: {exc}"})
